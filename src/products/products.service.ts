@@ -14,7 +14,11 @@ export class ProductsService {
   async findAll(filters: { category?: string; inStock?: boolean }) {
     const where: any = { status: 'active' };
     if (filters.category) where.category = filters.category;
-    return this.productRepo.find({ where, relations: { variants: true } });
+    const products = await this.productRepo.find({ where, relations: { variants: true } });
+    if (filters.inStock) {
+      return products.filter(p => p.variants.some(v => v.stockQty - v.reservedQty > 0));
+    }
+    return products;
   }
 
   async findBySlug(slug: string) {
