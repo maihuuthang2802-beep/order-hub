@@ -6,6 +6,23 @@ import { OrderItem } from './entities/order-item.entity';
 import { CreateOrderDto } from './dto/create-order.dto';
 import { CustomersService } from '../customers/customers.service';
 
+const VALID_TRANSITIONS: Record<string, string[]> = {
+  pending: ['confirmed', 'cancelled'],
+  confirmed: ['processing', 'cancelled'],
+  processing: ['shipped', 'cancelled'],
+  shipped: ['delivered', 'cancelled'],
+  delivered: ['refunded'],
+  cancelled: [],
+  refunded: [],
+};
+
+function validateTransition(from: string, to: string): void {
+  const allowed = VALID_TRANSITIONS[from];
+  if (!allowed?.includes(to)) {
+    throw new ConflictException(`Cannot transition from ${from} to ${to}`);
+  }
+}
+
 @Injectable()
 export class OrdersService {
   constructor(
@@ -86,6 +103,7 @@ export class OrdersService {
 
   async updateStatus(id: string, status: string): Promise<Order> {
     const order = await this.findById(id);
+    validateTransition(order.status, status);
     order.status = status as any;
 
     if (status === 'confirmed') {
@@ -107,9 +125,7 @@ export class OrdersService {
 
   async cancel(id: string): Promise<Order> {
     const order = await this.findById(id);
-    if (['shipped', 'delivered', 'cancelled', 'refunded'].includes(order.status)) {
-      throw new ConflictException('Cannot cancel shipped/delivered/cancelled/refunded order');
-    }
+    validateTransition(order.status, 'cancelled');
     return this.dataSource.transaction(async (manager) => {
       for (const item of order.items) {
         if (order.status === 'confirmed' || order.status === 'processing') {
