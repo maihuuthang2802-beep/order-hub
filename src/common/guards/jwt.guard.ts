@@ -11,7 +11,7 @@ export class JwtAuthGuard implements CanActivate {
     const auth = req.headers['authorization'];
     if (!auth?.startsWith('Bearer ')) throw new UnauthorizedException();
     try {
-      req.user = jwt.verify(auth.slice(7), this.config.get('jwt.secret'));
+      req.user = jwt.verify(auth.slice(7), this.config.get<string>('jwt.secret')!);
       return true;
     } catch {
       throw new UnauthorizedException();
