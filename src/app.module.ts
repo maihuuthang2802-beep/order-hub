@@ -7,6 +7,8 @@ import { CustomersModule } from './customers/customers.module';
 import { OrdersModule } from './orders/orders.module';
 import { AuthModule } from './auth/auth.module';
 import { ShippingModule } from './shipping/shipping.module';
+import { PaymentsModule } from './payments/payments.module';
+import { WebhooksModule } from './webhooks/webhooks.module';
 
 @Module({
   imports: [
@@ -17,6 +19,8 @@ import { ShippingModule } from './shipping/shipping.module';
     OrdersModule,
     AuthModule,
     ShippingModule,
+    PaymentsModule,
+    WebhooksModule,
   ],
 })
 export class AppModule {}
