@@ -1,4 +1,4 @@
-import { IsString, IsArray, IsEnum, ValidateNested, IsNumber, Min } from 'class-validator';
+import { IsString, IsArray, IsEnum, ValidateNested, IsNumber, Min, IsOptional } from 'class-validator';
 import { Type } from 'class-transformer';
 
 class OrderItemDto {
@@ -20,5 +20,5 @@ export class CreateOrderDto {
   @IsEnum(['cod', 'vnpay', 'momo']) paymentMethod: 'cod' | 'vnpay' | 'momo';
   @IsEnum(['web', 'facebook', 'shopee', 'lazada', 'tiktok', 'manual']) channel: string;
   @IsString() idempotencyKey: string;
-  @IsString() notes?: string;
+  @IsOptional() @IsString() notes?: string;
 }

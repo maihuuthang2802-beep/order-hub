@@ -5,7 +5,6 @@ import { Order } from './entities/order.entity';
 import { OrderItem } from './entities/order-item.entity';
 import { CreateOrderDto } from './dto/create-order.dto';
 import { CustomersService } from '../customers/customers.service';
-import { ProductsService } from '../products/products.service';
 
 @Injectable()
 export class OrdersService {
@@ -14,7 +13,6 @@ export class OrdersService {
     @InjectRepository(OrderItem) private itemRepo: Repository<OrderItem>,
     @InjectDataSource() private dataSource: DataSource,
     private customersService: CustomersService,
-    private productsService: ProductsService,
   ) {}
 
   async create(dto: CreateOrderDto): Promise<Order> {
@@ -91,13 +89,17 @@ export class OrdersService {
     order.status = status as any;
 
     if (status === 'confirmed') {
-      for (const item of order.items) {
-        await this.dataSource.query(
-          `UPDATE variants SET "stockQty" = "stockQty" - $1, "reservedQty" = "reservedQty" - $1 WHERE id = $2`,
-          [item.qty, item.variantId],
-        );
-      }
+      await this.dataSource.transaction(async (manager) => {
+        for (const item of order.items) {
+          await manager.query(
+            `UPDATE variants SET "stockQty" = "stockQty" - $1, "reservedQty" = "reservedQty" - $1 WHERE id = $2`,
+            [item.qty, item.variantId],
+          );
+        }
+        await manager.save(Order, order);
+      });
       await this.customersService.updateTotals(order.customer.phone, Number(order.total));
+      return order;
     }
 
     return this.orderRepo.save(order);
@@ -105,16 +107,18 @@ export class OrdersService {
 
   async cancel(id: string): Promise<Order> {
     const order = await this.findById(id);
-    if (['shipped', 'delivered'].includes(order.status)) {
-      throw new ConflictException('Cannot cancel shipped/delivered order');
+    if (['shipped', 'delivered', 'cancelled', 'refunded'].includes(order.status)) {
+      throw new ConflictException('Cannot cancel shipped/delivered/cancelled/refunded order');
     }
-    for (const item of order.items) {
-      await this.dataSource.query(
-        `UPDATE variants SET "reservedQty" = "reservedQty" - $1 WHERE id = $2`,
-        [item.qty, item.variantId],
-      );
-    }
-    order.status = 'cancelled';
-    return this.orderRepo.save(order);
+    return this.dataSource.transaction(async (manager) => {
+      for (const item of order.items) {
+        await manager.query(
+          `UPDATE variants SET "reservedQty" = "reservedQty" - $1 WHERE id = $2`,
+          [item.qty, item.variantId],
+        );
+      }
+      order.status = 'cancelled';
+      return manager.save(Order, order);
+    });
   }
 }

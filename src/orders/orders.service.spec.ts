@@ -4,14 +4,12 @@ import { OrdersService } from './orders.service';
 import { Order } from './entities/order.entity';
 import { OrderItem } from './entities/order-item.entity';
 import { CustomersService } from '../customers/customers.service';
-import { ProductsService } from '../products/products.service';
 
 describe('OrdersService', () => {
   let service: OrdersService;
   const orderRepo = { findOne: jest.fn(), save: jest.fn(), find: jest.fn() };
   const dataSource = { transaction: jest.fn() };
-  const customersService = { upsertByPhone: jest.fn(), updateTotals: jest.fn() };
-  const productsService = { findBySku: jest.fn() };
+  const customersService = { upsertByPhone: jest.fn(), findByPhone: jest.fn(), updateTotals: jest.fn() };
 
   beforeEach(async () => {
     const module = await Test.createTestingModule({
@@ -21,7 +19,6 @@ describe('OrdersService', () => {
         { provide: getRepositoryToken(OrderItem), useValue: {} },
         { provide: getDataSourceToken(), useValue: dataSource },
         { provide: CustomersService, useValue: customersService },
-        { provide: ProductsService, useValue: productsService },
       ],
     }).compile();
     service = module.get(OrdersService);
