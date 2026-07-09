@@ -25,7 +25,12 @@ export class WebhooksController {
     const orderId = query['vnp_TxnRef'];
     const isPaid = query['vnp_ResponseCode'] === '00';
     await this.payments.recordPayment(orderId, 'vnpay', isPaid ? 'paid' : 'failed', query['vnp_TransactionNo'], Number(query['vnp_Amount']) / 100, query);
-    if (isPaid) await this.orders.updateStatus(orderId, 'confirmed');
+    if (isPaid) {
+      const order = await this.orders.findById(orderId);
+      if (order.status === 'pending') {
+        await this.orders.updateStatus(orderId, 'confirmed');
+      }
+    }
     return { RspCode: '00', Message: 'Confirm Success' };
   }
 
@@ -35,26 +40,39 @@ export class WebhooksController {
     const orderId = body.orderId;
     const isPaid = body.resultCode === 0;
     await this.payments.recordPayment(orderId, 'momo', isPaid ? 'paid' : 'failed', body.transId, body.amount, body);
-    if (isPaid) await this.orders.updateStatus(orderId, 'confirmed');
+    if (isPaid) {
+      const order = await this.orders.findById(orderId);
+      if (order.status === 'pending') {
+        await this.orders.updateStatus(orderId, 'confirmed');
+      }
+    }
     return { status: 200 };
   }
 
   @Post('ghn')
   async ghn(@Body() body: any, @Req() req: Request) {
     const sig = req.headers['x-ghn-signature'] as string;
-    if (!verifyHmacSha256(JSON.stringify(body), this.config.get<string>('ghn.token')!, sig)) {
+    if (!verifyHmacSha256(Buffer.from((req as any).rawBody!).toString('utf8'), this.config.get<string>('ghn.token')!, sig)) {
       throw new BadRequestException('Invalid GHN signature');
     }
     return { success: true };
   }
 
   @Post('ghtk')
-  async ghtk(@Body() body: any) {
+  async ghtk(@Body() body: any, @Req() req: Request) {
+    const sig = req.headers['x-ghtk-signature'] as string;
+    if (!sig || !verifyHmacSha256(JSON.stringify(body), this.config.get<string>('ghtk.token')!, sig)) {
+      throw new BadRequestException('Invalid GHTK signature');
+    }
     return { success: true };
   }
 
   @Post('jnt')
-  async jnt(@Body() body: any) {
+  async jnt(@Body() body: any, @Req() req: Request) {
+    const sig = req.headers['x-jnt-signature'] as string;
+    if (!sig || !verifyHmacSha256(JSON.stringify(body), this.config.get<string>('jnt.token')!, sig)) {
+      throw new BadRequestException('Invalid JNT signature');
+    }
     return { success: true };
   }
 
@@ -69,7 +87,7 @@ export class WebhooksController {
   @Post('facebook')
   async facebook(@Body() body: any, @Req() req: Request) {
     const sig = (req.headers['x-hub-signature-256'] as string)?.replace('sha256=', '');
-    if (!verifyHmacSha256(JSON.stringify(body), this.config.get<string>('facebook.appSecret')!, sig)) {
+    if (!verifyHmacSha256(Buffer.from((req as any).rawBody!).toString('utf8'), this.config.get<string>('facebook.appSecret')!, sig)) {
       throw new BadRequestException('Invalid Facebook signature');
     }
     if (body.object !== 'page') return { success: true };

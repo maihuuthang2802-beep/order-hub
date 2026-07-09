@@ -112,10 +112,19 @@ export class OrdersService {
     }
     return this.dataSource.transaction(async (manager) => {
       for (const item of order.items) {
-        await manager.query(
-          `UPDATE variants SET "reservedQty" = "reservedQty" - $1 WHERE id = $2`,
-          [item.qty, item.variantId],
-        );
+        if (order.status === 'confirmed' || order.status === 'processing') {
+          // confirmed/processing: stockQty was already decremented, restore it
+          await manager.query(
+            `UPDATE variants SET "stockQty" = "stockQty" + $1 WHERE id = $2`,
+            [item.qty, item.variantId],
+          );
+        } else {
+          // pending: only reservedQty was incremented, release it
+          await manager.query(
+            `UPDATE variants SET "reservedQty" = "reservedQty" - $1 WHERE id = $2`,
+            [item.qty, item.variantId],
+          );
+        }
       }
       order.status = 'cancelled';
       return manager.save(Order, order);
