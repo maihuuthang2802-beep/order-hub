@@ -68,4 +68,12 @@ export class ProductsService {
     product.status = 'deleted';
     return this.productRepo.save(product);
   }
+
+  async updateVariant(id: string, data: { price?: number; stockQty?: number }) {
+    const variant = await this.variantRepo.findOne({ where: { id } });
+    if (!variant) throw new NotFoundException(`Variant ${id} not found`);
+    if (data.price !== undefined) variant.price = data.price;
+    if (data.stockQty !== undefined) variant.stockQty = data.stockQty;
+    return this.variantRepo.save(variant);
+  }
 }
