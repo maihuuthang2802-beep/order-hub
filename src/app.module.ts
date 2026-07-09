@@ -10,6 +10,7 @@ import { ShippingModule } from './shipping/shipping.module';
 import { PaymentsModule } from './payments/payments.module';
 import { WebhooksModule } from './webhooks/webhooks.module';
 import { ChatModule } from './chat/chat.module';
+import { BotModule } from './bot/bot.module';
 
 @Module({
   imports: [
@@ -23,6 +24,7 @@ import { ChatModule } from './chat/chat.module';
     PaymentsModule,
     WebhooksModule,
     ChatModule,
+    BotModule,
   ],
 })
 export class AppModule {}

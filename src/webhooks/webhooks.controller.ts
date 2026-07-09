@@ -3,6 +3,8 @@ import type { Request } from 'express';
 import { PaymentsService } from '../payments/payments.service';
 import { OrdersService } from '../orders/orders.service';
 import { ShippingService } from '../shipping/shipping.service';
+import { BotService } from '../bot/bot.service';
+import { ChatService } from '../chat/chat.service';
 import { verifyHmacSha256 } from '../common/utils/signature.util';
 import { ConfigService } from '@nestjs/config';
 
@@ -13,6 +15,8 @@ export class WebhooksController {
     private orders: OrdersService,
     private shipping: ShippingService,
     private config: ConfigService,
+    private bot: BotService,
+    private chat: ChatService,
   ) {}
 
   @Post('vnpay')
@@ -51,6 +55,38 @@ export class WebhooksController {
 
   @Post('jnt')
   async jnt(@Body() body: any) {
+    return { success: true };
+  }
+
+  @Get('facebook')
+  facebookVerify(@Query() query: any) {
+    if (query['hub.mode'] === 'subscribe' && query['hub.verify_token'] === this.config.get<string>('facebook.verifyToken')) {
+      return query['hub.challenge'];
+    }
+    throw new BadRequestException('Invalid verify token');
+  }
+
+  @Post('facebook')
+  async facebook(@Body() body: any, @Req() req: Request) {
+    const sig = (req.headers['x-hub-signature-256'] as string)?.replace('sha256=', '');
+    if (!verifyHmacSha256(JSON.stringify(body), this.config.get<string>('facebook.appSecret')!, sig)) {
+      throw new BadRequestException('Invalid Facebook signature');
+    }
+    if (body.object !== 'page') return { success: true };
+
+    for (const entry of body.entry || []) {
+      for (const event of entry.messaging || []) {
+        if (!event.message?.text) continue;
+        const psid = event.sender.id;
+        const text = event.message.text;
+
+        this.chat.incomingMessage(psid, 'facebook', text).then(({ conversation }) => {
+          if (conversation.status === 'bot') {
+            this.bot.handleMessage(conversation.id, text);
+          }
+        });
+      }
+    }
     return { success: true };
   }
 }
