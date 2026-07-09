@@ -17,4 +17,7 @@ export default () => ({
     accessKey: process.env.MOMO_ACCESS_KEY,
     secretKey: process.env.MOMO_SECRET_KEY,
   },
+  auth: {
+    users: JSON.parse(process.env.AUTH_USERS || '[{"username":"admin","password":"admin123","role":"admin"}]'),
+  },
 });
