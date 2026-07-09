@@ -4,6 +4,7 @@ import configuration from './config/configuration';
 import { DatabaseModule } from './database/database.module';
 import { ProductsModule } from './products/products.module';
 import { CustomersModule } from './customers/customers.module';
+import { OrdersModule } from './orders/orders.module';
 
 @Module({
   imports: [
@@ -11,6 +12,7 @@ import { CustomersModule } from './customers/customers.module';
     DatabaseModule,
     ProductsModule,
     CustomersModule,
+    OrdersModule,
   ],
 })
 export class AppModule {}
