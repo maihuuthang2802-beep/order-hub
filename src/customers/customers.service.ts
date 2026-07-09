@@ -28,15 +28,9 @@ export class CustomersService {
 
   async updateTotals(phone: string, orderTotal: number): Promise<void> {
     const normalized = normalizePhone(phone);
-    await this.repo
-      .createQueryBuilder()
-      .update(Customer)
-      .set({
-        totalOrders: () => '"totalOrders" + 1',
-        totalSpent: () => `"totalSpent" + ${orderTotal}`,
-        lastOrderAt: new Date(),
-      })
-      .where('phone = :phone', { phone: normalized })
-      .execute();
+    await this.repo.query(
+      `UPDATE customers SET "totalOrders" = "totalOrders" + 1, "totalSpent" = "totalSpent" + $1, "lastOrderAt" = NOW() WHERE phone = $2`,
+      [orderTotal, normalized],
+    );
   }
 }
